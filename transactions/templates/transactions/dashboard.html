@@ -1,0 +1,388 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Personal Expense Tracker</title>
+
+    <link rel="stylesheet" href="{% static 'transactions/style.css' %}">
+</head>
+
+<body>
+
+
+    <div class="dashboard-header">
+
+        <div class="header-info">
+            <h1>Personal Expense Tracker</h1>
+            <p>Welcome, {{ request.user.username }}! 🌿</p>
+        </div>
+
+        <div class="header-actions">
+            <a href="/add-transaction/" class="btn">
+                + Add New Transaction
+            </a>
+
+            <a href="{% url 'logout' %}" class="logout-btn">
+                Logout
+            </a>
+        </div>
+
+    </div>
+
+
+    <h2>Financial Summary</h2>
+
+    <div class="summary-container">
+
+        <div class="summary-card">
+            <h3>Total Income</h3>
+            <p>₹{{ total_income }}</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Total Expenses</h3>
+            <p>₹{{ total_expenses }}</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Available Balance</h3>
+            <p class="{% if balance < 0 %}negative-balance{% else %}positive-balance{% endif %}">
+                ₹{{ balance }}
+            </p>
+        </div>
+
+    </div>
+
+    <hr>
+
+    <h2>Monthly Financial Report</h2>
+
+    <div class="monthly-report-controls">
+
+        <form method="GET" class="month-selector">
+            <label for="month">Select Month:</label>
+
+            <input type="month"
+                   id="month"
+                   name="month"
+                   value="{{ selected_month }}">
+
+            <button type="submit">View Report</button>
+        </form>
+
+        <div class="download-buttons">
+            <a href="{% url 'export_transactions' %}?month={{ selected_month }}"
+               class="btn">
+                Download Monthly Report CSV
+            </a>
+
+            <a href="{% url 'export_pdf' %}?month={{ selected_month }}"
+               class="btn">
+                Download Monthly Report PDF
+            </a>
+        </div>
+
+    </div>
+
+    <h2>This Month's Summary</h2>
+
+    <div class="summary-container">
+
+        <div class="summary-card">
+            <h3>Monthly Income</h3>
+            <p>₹{{ monthly_income }}</p>
+        </div>
+
+        <div class="summary-card">
+            <h3>Monthly Expenses</h3>
+            <p>₹{{ monthly_expenses }}</p>
+        </div>
+
+    </div>
+    <h2>Monthly Expenses by Category</h2>
+
+    <div class="summary-container">
+
+        {% for item in category_expenses %}
+        <div class="summary-card">
+            <h3>{{ item.category }}</h3>
+            <p>₹{{ item.total }}</p>
+        </div>
+        {% empty %}
+        <p>No expenses recorded this month.</p>
+        {% endfor %}
+
+    </div>
+
+    <div class="charts-row">
+
+        <!-- Expense Distribution Chart -->
+        <div class="chart-section">
+            <h2>Expense Distribution Chart</h2>
+
+            <p>
+                Total Monthly Expenses:
+                <strong>₹{{ monthly_expenses }}</strong>
+            </p>
+
+            <div class="chart-container">
+                <canvas id="expenseChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Income vs Expenses Chart -->
+        <div class="chart-section">
+            <h2>Income vs Expenses</h2>
+
+            <div class="chart-container">
+                <canvas id="comparisonChart"></canvas>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Monthly Spending Trends -->
+    <h2>Monthly Spending Trends</h2>
+
+    <div class="chart-container trend-chart">
+        <canvas id="trendChart"></canvas>
+    </div>
+
+    <h2>Recent Transactions</h2>
+
+
+    <form method="GET" class="transaction-filters">
+
+        <input type="text"
+               name="search"
+               placeholder="Search by description or category..."
+               value="{{ search_query }}">
+
+        <select name="type">
+            <option value="">All Types</option>
+
+            <option value="Income"
+                    {% if selected_type == 'Income' %}selected{% endif %}>
+                Income
+            </option>
+
+            <option value="Expense"
+                    {% if selected_type == 'Expense' %}selected{% endif %}>
+                Expense
+            </option>
+        </select>
+
+        <select name="category">
+            <option value="">All Categories</option>
+
+            {% for value, label in categories %}
+            <option value="{{ value }}"
+                    {% if selected_category == value %}selected{% endif %}>
+                {{ label }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <button type="submit">Search / Filter</button>
+
+        <a href="{% url 'dashboard' %}" class="clear-filter">
+            Clear Filters
+        </a>
+
+    </form>
+
+
+    {% if transactions %}
+
+    <table>
+        <thead>
+            <tr>
+                <th>Type</th>
+                <th>Amount</th>
+                <th>Category</th>
+                <th>Date</th>
+                <th>Description</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% for transaction in transactions %}
+            <tr>
+                <td>{{ transaction.transaction_type }}</td>
+                <td>₹{{ transaction.amount }}</td>
+                <td>{{ transaction.category }}</td>
+                <td>{{ transaction.date }}</td>
+                <td>{{ transaction.description }}</td>
+                <td>
+                    <a href="{% url 'edit_transaction' transaction.pk %}">Edit</a>
+
+                    |
+
+                    <a href="{% url 'delete_transaction' transaction.pk %}">Delete</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <!-- Pagination Controls -->
+    <div class="pagination">
+
+        {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}&search={{ search_query }}&type={{ selected_type }}&category={{ selected_category }}&month={{ selected_month }}">
+            Previous
+        </a>
+        {% endif %}
+
+        <span>
+            Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}
+        </span>
+
+        {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}&search={{ search_query }}&type={{ selected_type }}&category={{ selected_category }}&month={{ selected_month }}">
+            Next
+        </a>
+        {% endif %}
+
+    </div>
+
+    {% else %}
+
+    <p>No transactions found. Start recording your income and expenses!</p>
+
+    {% endif %}
+
+    <hr>
+
+    <p>
+        <a href="/logout/">Logout</a>
+    </p>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+    const chartLabels = {{ chart_labels|safe }};
+    const chartData = {{ chart_data|safe }};
+
+    const ctx = document.getElementById('expenseChart');
+
+    if (chartLabels.length > 0) {
+        new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: chartLabels,
+                datasets: [{
+                    label: 'Monthly Expenses',
+                    data: chartData,
+                    backgroundColor: [
+                        '#477653',
+                        '#D9B382',
+                        '#8FAF91',
+                        '#C68B59',
+                        '#A3B18A',
+                        '#6B705C',
+                        '#E6CCB2',
+                        '#588157'
+                    ],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+    }
+    </script>
+
+    <script>
+    const comparisonLabels = {{ comparison_labels|safe }};
+    const comparisonData = {{ comparison_data|safe }};
+
+    const comparisonCtx = document.getElementById('comparisonChart');
+
+    new Chart(comparisonCtx, {
+        type: 'bar',
+        data: {
+            labels: comparisonLabels,
+            datasets: [{
+                label: 'Amount (₹)',
+                data: comparisonData,
+                backgroundColor: [
+                    '#477653',
+                    '#D9B382'
+                ],
+                borderRadius: 8,
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Amount (₹)'
+                    }
+                }
+            }
+        }
+    });
+    </script>
+
+    <script>
+    const trendLabels = {{ trend_labels|safe }};
+    const trendData = {{ trend_data|safe }};
+
+    const trendCtx = document.getElementById('trendChart');
+
+    new Chart(trendCtx, {
+        type: 'line',
+        data: {
+            labels: trendLabels,
+            datasets: [{
+                label: 'Monthly Expenses (₹)',
+                data: trendData,
+                borderColor: '#477653',
+                backgroundColor: 'rgba(71, 118, 83, 0.15)',
+                borderWidth: 3,
+                tension: 0.3,
+                fill: true,
+                pointRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Expenses (₹)'
+                    }
+                }
+            }
+        }
+    });
+    </script>
+
+
+</body>
+</html>
