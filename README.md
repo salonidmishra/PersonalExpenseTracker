@@ -31,7 +31,9 @@ https://personalexpensetracker-esoj.onrender.com
 
 ## Screenshots
 
-Screenshots of the application can be added here.
+![Personal Expense Tracker Dashboard](Capture.PNG)
+
+![Personal Expense Tracker Dashboard - Transactions](Capture1.PNG)
 
 ## Installation and Setup
 
